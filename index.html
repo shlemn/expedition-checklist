@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Expedition Checklist</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        max-width: 1100px;
+        margin: 40px auto;
+        padding: 0 20px;
+        line-height: 1.5;
+    }
+
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 30px;
+        margin-bottom: 10px;
+    }
+
+    h1 {
+        margin: 0;
+    }
+
+    .counters {
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 12px 18px;
+        min-width: 180px;
+    }
+
+    .counter-row {
+        margin: 6px 0;
+        font-size: 18px;
+    }
+
+    .green-count.good {
+        color: #2e7d32;
+        font-weight: bold;
+    }
+
+    .red-count {
+        color: #d32f2f;
+        font-weight: bold;
+    }
+
+    .item {
+        margin: 4px 0;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .item input[type="checkbox"] {
+        margin-top: 4px;
+        transform: scale(1.2);
+    }
+
+    .item label {
+        cursor: pointer;
+        flex: 1;
+    }
+
+    .title {
+        font-weight: bold;
+    }
+
+    .green {
+        color: #2e7d32;
+    }
+
+    .red {
+        color: #d32f2f;
+    }
+
+    .description {
+		font-size: 12px;
+        color: #444;
+    }
+
+    button {
+        margin-top: 10px;
+        padding: 10px 16px;
+        font-size: 15px;
+        cursor: pointer;
+    }
+
+    #list {
+        margin-top: 20px;
+    }
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h1>Expedition Checklist</h1>
+
+    <div class="counters">
+        <div class="counter-row">
+            🟩 Green:
+            <span id="greenCount" class="green-count">0</span>
+        </div>
+
+        <div class="counter-row">
+            🟥 Red:
+            <span id="redCount" class="red-count">0</span>
+        </div>
+    </div>
+</div>
+
+<div id="list">
+    Загрузка...
+</div>
+
+<button onclick="resetSelection()">
+    Сбросить выбор
+</button>
+
+<script>
+const redItems = new Set([
+    "Fractured something",
+    "Almost paradise",
+    "A good fellow",
+    "Olroth",
+    "Uhtred",
+    "Vorana",
+    "Medved"
+]);
+
+function updateCounters() {
+    let green = 0;
+    let red = 0;
+
+    document.querySelectorAll('#list input[type="checkbox"]').forEach(cb => {
+        if (!cb.checked) return;
+
+        const isRed = cb.dataset.red === "true";
+
+        if (isRed) {
+            red++;
+        } else {
+            green++;
+        }
+    });
+
+    const greenElement = document.getElementById("greenCount");
+    const redElement = document.getElementById("redCount");
+
+    greenElement.textContent = green;
+    redElement.textContent = red;
+
+    if (green >= 5) {
+        greenElement.classList.add("good");
+    } else {
+        greenElement.classList.remove("good");
+    }
+}
+
+async function loadItems() {
+    const container = document.getElementById("list");
+
+    try {
+        const response = await fetch("items.txt");
+        const text = await response.text();
+
+        const items = text
+            .split(/\r?\n/)
+            .map(item => item.trim())
+            .filter(item => item.length > 0);
+
+        container.innerHTML = "";
+
+        items.forEach((item, index) => {
+            const checked =
+                localStorage.getItem("item_" + index) === "true";
+
+            const [title, description = ""] =
+                item.split(/\s*=\s*/, 2);
+
+            const isRed = redItems.has(title.trim());
+
+            const div = document.createElement("div");
+            div.className = "item";
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.id = "item_" + index;
+            checkbox.checked = checked;
+
+            checkbox.dataset.red = isRed;
+
+            checkbox.addEventListener("change", () => {
+                localStorage.setItem(
+                    "item_" + index,
+                    checkbox.checked
+                );
+
+                updateCounters();
+            });
+
+            const label = document.createElement("label");
+            label.htmlFor = checkbox.id;
+
+            const titleSpan = document.createElement("span");
+            titleSpan.className =
+                "title " + (isRed ? "red" : "green");
+
+            titleSpan.textContent = title;
+
+            label.appendChild(titleSpan);
+
+            if (description) {
+                const descSpan = document.createElement("span");
+                descSpan.className = "description";
+                descSpan.textContent =
+                    " = " + description;
+
+                label.appendChild(descSpan);
+            }
+
+            div.appendChild(checkbox);
+            div.appendChild(label);
+
+            container.appendChild(div);
+        });
+
+        updateCounters();
+
+    } catch (e) {
+        container.innerHTML =
+            "Не удалось загрузить файл items.txt";
+    }
+}
+
+function resetSelection() {
+    document.querySelectorAll(
+        '#list input[type="checkbox"]'
+    ).forEach(cb => {
+        cb.checked = false;
+    });
+
+    Object.keys(localStorage).forEach(key => {
+        if (key.startsWith("item_")) {
+            localStorage.removeItem(key);
+        }
+    });
+
+    updateCounters();
+}
+
+loadItems();
+</script>
+
+</body>
+</html>
+
